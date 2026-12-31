@@ -26,7 +26,7 @@ Biarkan jendela hitamnya terbuka selama aplikasi dipakai. Di Mac atau Linux: `py
 
 ## Batas versi ini
 
-- Dengan `jalankan.bat`, aplikasi hanya bisa dibuka di komputer yang menjalankannya. Untuk membukanya lewat internet, ikuti [PASANG-ONLINE.md](PASANG-ONLINE.md).
+- Dengan `jalankan.bat`, aplikasi hanya bisa dibuka di komputer yang menjalankannya. Untuk membukanya lewat internet, pakai versi Cloudflare ([PASANG-CLOUDFLARE.md](PASANG-CLOUDFLARE.md)) atau pasang versi Python ini di PythonAnywhere ([PASANG-ONLINE.md](PASANG-ONLINE.md)).
 - Belum ada Work Order, daftar aset, foto, dan katalog, karena datanya tidak ada di Excel ini.
 
 Pengujian: `pip install pytest`, lalu `python -m pytest tests`.

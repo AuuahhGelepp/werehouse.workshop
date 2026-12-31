@@ -1,0 +1,9 @@
+{
+  // Dipakai Cloudflare Workers Builds: npx wrangler deploy
+  "name": "werehouse-workshop",
+  "main": "cloudflare/src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "cloudflare/public" },
+  "durable_objects": { "bindings": [{ "name": "GUDANG", "class_name": "Gudang" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Gudang"] }]
+}
