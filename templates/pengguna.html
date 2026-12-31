@@ -1,0 +1,14 @@
+{% extends 'dasar.html' %}{% import 'dasar.html' as d with context %}
+{% block judul %}Pengguna{% endblock %}
+{% block isi %}
+{{ d.kepala('orang', 'Pengguna', 'Admin bisa mencatat dan mengimpor. Pembaca hanya bisa melihat dan mengunduh.') }}
+<form class="kartu isian" method="post"><h2>Tambah pengguna</h2><input type="hidden" name="token" value="{{ token }}">
+<label>Nama pengguna<input name="nama" value="{{ request.form.get('nama','') }}" autocomplete="off" autocapitalize="none" maxlength="30" required></label>
+<label>Kata sandi (minimal {{ sandi_min }} karakter)<input type="password" name="sandi" autocomplete="new-password" minlength="{{ sandi_min }}" maxlength="200" required></label>
+<label>Peran<select name="peran"><option value="pembaca">Pembaca</option><option value="admin"{% if request.form.get('peran') == 'admin' %} selected{% endif %}>Admin</option></select></label>
+<button class="tombol utama">Tambah</button></form>
+<div class="kartu gulung"><h2>Daftar pengguna</h2><table><thead><tr><th>Nama</th><th>Peran</th><th>Ganti kata sandi</th><th><span class="sr">Tindakan</span></th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.nama }}{% if r.id == saya.id %} (Anda){% endif %}</td><td>{{ PERAN[r.peran] }}</td>
+<td><form class="saring" method="post" action="{{ url_for('pengguna_sandi', i=r.id) }}"><input type="hidden" name="token" value="{{ token }}"><input type="password" name="sandi" aria-label="Kata sandi baru untuk {{ r.nama }}" placeholder="Kata sandi baru" autocomplete="new-password" minlength="{{ sandi_min }}" maxlength="200" required><button class="tombol kecil">Ganti</button></form></td>
+<td>{% if r.id != saya.id %}<form method="post" action="{{ url_for('pengguna_hapus', i=r.id) }}" data-tanya="Hapus pengguna {{ r.nama }}?"><input type="hidden" name="token" value="{{ token }}"><button class="tombol kecil">Hapus</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

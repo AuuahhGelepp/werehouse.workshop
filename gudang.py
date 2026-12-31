@@ -75,7 +75,7 @@ def tulis(con):
 def siapkan(path):
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     with buka(path) as con:
-        con.executescript(SKEMA)
+        con.executescript(f'BEGIN IMMEDIATE;{SKEMA}COMMIT;')  # utuh, walau beberapa proses mulai bersamaan
 
 
 # ---------- Impor Excel ----------

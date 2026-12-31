@@ -1,7 +1,7 @@
 {% macro ikon(n) %}<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ {
  'grafik':'M5 20v-8M12 20V4M19 20v-5','kotak':'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9','masuk':'M12 4v11M7 10l5 5 5-5M4 20h16','berkas':'M7 4h10v17H7zM10 2h4v4h-4zM10 11h4M10 15h4',
  'pena':'M4 20l1-4L16 5l3 3L8 19zM14 20h6','truk':'M2 6h12v10H2zM14 10h4l4 3v3h-8zM6 19a2 2 0 100-4 2 2 0 000 4M18 19a2 2 0 100-4 2 2 0 000 4','cek':'M12 3a9 9 0 100 18 9 9 0 000-18M12 8v5M12 16v.5',
- 'unggah':'M12 16V4M7 9l5-5 5 5M4 20h16','ok':'M12 3a9 9 0 100 18 9 9 0 000-18M8 12l3 3 5-6','jam':'M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 2'}[n] }}"/></svg>{% endmacro %}
+ 'unggah':'M12 16V4M7 9l5-5 5 5M4 20h16','ok':'M12 3a9 9 0 100 18 9 9 0 000-18M8 12l3 3 5-6','orang':'M12 4a4 4 0 100 8 4 4 0 000-8M4 21c0-4 3-6 8-6s8 2 8 6','jam':'M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 2'}[n] }}"/></svg>{% endmacro %}
 {% macro menu(ep, n, label) %}<a href="{{ url_for(ep) }}"{% if request.endpoint == ep or (ep == 'stok' and request.endpoint in ('barang', 'barang_baru')) or (ep == 'bppb' and request.endpoint == 'bppb_cetak') %} aria-current="page"{% endif %}>{{ ikon(n) }}{{ label }}</a>{% endmacro %}
 {% macro halaman(hal) %}{% if hal.akhir > 1 %}<nav class="hal" aria-label="Halaman">{% if hal.kini > 1 %}<a class="tombol" href="{{ hal.ke(hal.kini - 1) }}">Sebelumnya</a>{% endif %}<span>Halaman {{ hal.kini }} dari {{ hal.akhir }}</span>{% if hal.kini < hal.akhir %}<a class="tombol" href="{{ hal.ke(hal.kini + 1) }}">Berikutnya</a>{% endif %}</nav>{% endif %}{% endmacro %}
 {% macro lencana(s) %}<span class="lencana {{ s }}">{{ STATUS[s] }}</span>{% endmacro %}
@@ -19,12 +19,13 @@
 <body>
 <aside>
   <div class="logo"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3C9 3 4 9 4 15c0 2 .6 3.600 1.500 5C7 14 11 10 16 8c-4 3-7 7-8.500 12.500C15 22 21 16 21 3z"/></svg>GPA</b><small>Global Papua Abadi</small></div>
-  <nav aria-label="Menu utama">
+  {% if saya %}<nav aria-label="Menu utama">
     <h2>Gudang</h2>
-    {{ menu('dashboard', 'grafik', 'Dashboard Gudang') }}{{ menu('bppb', 'berkas', 'Register BPPB') }}{{ menu('bppb_baru', 'pena', 'Buat BPPB') }}{{ menu('stok', 'kotak', 'Stok Sparepart') }}{{ menu('masuk', 'masuk', 'Barang Masuk') }}
+    {{ menu('dashboard', 'grafik', 'Dashboard Gudang') }}{{ menu('bppb', 'berkas', 'Register BPPB') }}{% if admin %}{{ menu('bppb_baru', 'pena', 'Buat BPPB') }}{% endif %}{{ menu('stok', 'kotak', 'Stok Sparepart') }}{{ menu('masuk', 'masuk', 'Barang Masuk') }}
     <h2>Data</h2>
-    {{ menu('unit', 'truk', 'Pemakaian Unit') }}{{ menu('cek', 'cek', 'Cek Data') }}{{ menu('impor', 'unggah', 'Impor Excel') }}
+    {{ menu('unit', 'truk', 'Pemakaian Unit') }}{{ menu('cek', 'cek', 'Cek Data') }}{% if admin %}{{ menu('impor', 'unggah', 'Impor Excel') }}{{ menu('pengguna', 'orang', 'Pengguna') }}{% endif %}
   </nav>
+  <form class="saya" method="post" action="{{ url_for('logout') }}"><input type="hidden" name="token" value="{{ token }}"><span>{{ saya.nama }} · {{ PERAN[saya.peran] }}</span><button class="tombol kecil">Keluar</button></form>{% endif %}
 </aside>
 <main>
   {% for jenis, p in get_flashed_messages(with_categories=true) %}<p class="pesan {{ jenis }}" role="{{ 'alert' if jenis == 'salah' else 'status' }}">{{ p }}</p>{% endfor %}

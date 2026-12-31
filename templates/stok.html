@@ -1,7 +1,7 @@
 {% extends 'dasar.html' %}{% import 'dasar.html' as d with context %}
 {% block judul %}Stok Sparepart{% endblock %}
 {% block isi %}
-{% call d.kepala('kotak', 'Stok Sparepart', total|n ~ ' dari ' ~ semua|n ~ ' item · stok akhir = stok awal + masuk − keluar') %}<a class="tombol" href="{{ url_for('barang_baru') }}">Tambah barang</a><a class="tombol" href="{{ url_for('stok', q=request.args.q, status=request.args.status, brand=request.args.brand, kelas=request.args.kelas, unduh=1) }}">Unduh Excel</a>{% endcall %}
+{% call d.kepala('kotak', 'Stok Sparepart', total|n ~ ' dari ' ~ semua|n ~ ' item · stok akhir = stok awal + masuk − keluar') %}{% if admin %}<a class="tombol" href="{{ url_for('barang_baru') }}">Tambah barang</a>{% endif %}<a class="tombol" href="{{ url_for('stok', q=request.args.q, status=request.args.status, brand=request.args.brand, kelas=request.args.kelas, unduh=1) }}">Unduh Excel</a>{% endcall %}
 <form class="saring" data-otomatis><input type="search" name="q" value="{{ request.args.get('q','') }}" placeholder="Cari kode, nama, brand, lokasi" aria-label="Cari">
 <select name="status" aria-label="Status"><option value="">Semua status</option>{% for k, l in STATUS.items() %}<option value="{{ k }}"{% if request.args.status == k %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
 {{ d.pilih('brand', 'Brand', brands, 'Semua brand') }}{{ d.pilih('kelas', 'Kelas', kelas, 'Semua kelas') }}<button class="tombol">Cari</button></form>

@@ -8,6 +8,13 @@
 
 Biarkan jendela hitamnya terbuka selama aplikasi dipakai. Di Mac atau Linux: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python app.py`.
 
+## Akun
+
+- Saat pertama dibuka, aplikasi meminta Anda membuat akun **admin**.
+- Admin bisa mencatat, mengimpor, dan menambah pengguna lewat menu **Pengguna**. **Pembaca** hanya bisa melihat dan mengunduh Excel.
+- Setelah 10 kali salah kata sandi, akun terkunci 15 menit. Sesi berakhir setelah 12 jam tidak dipakai.
+- Lupa kata sandi admin: buka Command Prompt di folder ini, lalu jalankan `.venv\Scripts\python akun.py NAMA`.
+
 ## Data
 
 - Saat pertama dijalankan, aplikasi membaca Excel di folder `data/` (lembar **DB** dan **TRANSAKSI**), lalu menyimpannya di `data/gudang.db`. Excel aslinya tidak diubah.
@@ -19,7 +26,7 @@ Biarkan jendela hitamnya terbuka selama aplikasi dipakai. Di Mac atau Linux: `py
 
 ## Batas versi ini
 
-- Hanya bisa dibuka di komputer yang menjalankannya, dan belum memakai login.
+- Dengan `jalankan.bat`, aplikasi hanya bisa dibuka di komputer yang menjalankannya. Untuk membukanya lewat internet, ikuti [PASANG-ONLINE.md](PASANG-ONLINE.md).
 - Belum ada Work Order, daftar aset, foto, dan katalog, karena datanya tidak ada di Excel ini.
 
 Pengujian: `pip install pytest`, lalu `python -m pytest tests`.

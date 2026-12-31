@@ -10,6 +10,7 @@ import openpyxl
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
+import akun
 import app as aplikasi
 import gudang
 
@@ -132,11 +133,132 @@ def test_masuk_dan_batal(db):
             gudang.catat_masuk(c, form(barang_id=i, qty='1', tanggal='2999-01-01'))
 
 
-def test_halaman(db):
-    k = aplikasi.buat_app(db).test_client()
-    url = dict(base_url='http://localhost')
+URL = dict(base_url='http://localhost')
+SANDI = 'sandi-uji-123'
+
+
+def kirim(k, ke, dari=None, url=URL, **data):
+    token = re.search(r'name="token" value="(\w+)"', k.get(dari or ke, **url).text)[1]
+    return k.post(ke, data={'token': token, **data}, **url)
+
+
+def masuk_sebagai(app, db, peran, url=URL):
+    with gudang.buka(db) as c:
+        akun.tambah(c, peran, SANDI, peran)
+    k = app.test_client()
+    assert kirim(k, '/login', url=url, nama=peran, sandi=SANDI).location == '/'
+    return k
+
+
+def test_tanpa_login_semua_tertutup(db):
+    app = aplikasi.buat_app(db)
+    k = app.test_client()
+    n = 0
+    for r in app.url_map.iter_rules():
+        if r.endpoint in aplikasi.TANPA_LOGIN:
+            continue
+        u = r.rule.replace('<int:i>', '1')
+        if 'GET' in r.methods:
+            assert k.get(u, **URL).location == '/login', u
+            n += 1
+        if 'POST' in r.methods:
+            assert kirim(k, u, '/login').location == '/login', u
+            n += 1
+    assert n > 15
+    assert k.get('/static/gaya.css', **URL).status_code == 200
+
+
+def test_pembaca_hanya_melihat(db):
+    app = aplikasi.buat_app(db)
+    masuk_sebagai(app, db, 'admin')
+    k = masuk_sebagai(app, db, 'pembaca')
     i = stok(db, 'baut m8')['id']
-    for u in ('/', '/stok', '/stok?q=baut+rak&status=order', '/stok?q=%25', f'/stok/{i}', '/stok/baru', '/masuk', '/bppb', '/bppb/baru', '/unit', '/cek', '/impor', '/stok?unduh=1', '/bppb?unduh=1', '/masuk?unduh=1', '/cek?unduh=1', '/stok?hal=999'):
+    for u in ('/', '/stok', f'/stok/{i}', '/masuk', '/bppb', '/unit', '/cek', '/stok?unduh=1', '/api/barang?q=baut'):
+        r = k.get(u, **URL)
+        assert r.status_code == 200, u
+        if r.mimetype == 'text/html':
+            assert re.findall(r'<form[^>]*method="post"[^>]*action="([^"]*)"', r.text) == ['/logout'] and r.text.count('method="post"') == 1, u
+    for u in ('/impor', '/stok/baru', '/bppb/baru', '/pengguna'):
+        assert k.get(u, **URL).status_code == 403, u
+    for r in app.url_map.iter_rules():
+        if 'POST' in r.methods and r.endpoint not in ('login', 'logout'):
+            u = r.rule.replace('<int:i>', '1')
+            assert kirim(k, u, '/', **form(barang_id=i, qty='1')).status_code == 403, u
+    assert stok(db, 'baut m8')['akhir'] == 12
+
+
+def test_admin_pertama(db):
+    lokal, online = aplikasi.buat_app(db), aplikasi.buat_app(db, host='situs.example')
+    url = dict(base_url='https://situs.example')
+    k = online.test_client()
+    assert 'Buat akun admin' not in k.get('/login', **url).text
+    kirim(k, '/login', url=url, nama='penyusup', sandi=SANDI, ulang=SANDI)
+    with gudang.buka(db) as c:
+        assert not akun.ada_admin(c)
+    k = lokal.test_client()
+    assert 'tidak sama' in kirim(k, '/login', nama='bos', sandi=SANDI, ulang='lain').text
+    assert kirim(k, '/login', nama='bos', sandi=SANDI, ulang=SANDI).location == '/'
+    assert 'Buat akun admin' not in lokal.test_client().get('/login', **URL).text
+    with gudang.buka(db) as c, pytest.raises(gudang.Salah):
+        akun.tambah(c, 'kedua', SANDI, 'admin', pertama=True)
+
+
+def test_hosting(db):
+    app = aplikasi.buat_app(db, host='situs.example')
+    url = dict(base_url='https://situs.example')
+    k = masuk_sebagai(app, db, 'admin', url)
+    assert k.get('/', base_url='https://jahat.example').status_code == 400
+    r = app.test_client().get('/login', **url)
+    assert all(x in r.headers['Set-Cookie'] for x in ('Secure', 'HttpOnly', 'SameSite=Lax')) and r.headers['Cache-Control'] == 'no-store'
+    # proses lain, atau setelah dimulai ulang, tetap mengenali sesi yang sama
+    lain = aplikasi.buat_app(db, host='situs.example')
+    assert lain.secret_key == app.secret_key
+
+
+def test_sesi_dan_pengguna(db):
+    app = aplikasi.buat_app(db)
+    a, p = masuk_sebagai(app, db, 'admin'), masuk_sebagai(app, db, 'pembaca')
+    with gudang.buka(db) as c:
+        ids = {r['nama']: r['id'] for r in c.execute('SELECT * FROM pengguna')}
+        assert SANDI not in str([tuple(r) for r in c.execute('SELECT * FROM pengguna')])
+    kirim(a, f'/pengguna/{ids["pembaca"]}/sandi', '/pengguna', sandi='sandi-baru-456')
+    assert p.get('/', **URL).location == '/login'
+    assert kirim(p, '/login', nama='Pembaca', sandi='sandi-baru-456').location == '/'
+    kirim(a, f'/pengguna/{ids["admin"]}/hapus', '/pengguna')
+    assert a.get('/', **URL).status_code == 200
+    kirim(a, f'/pengguna/{ids["pembaca"]}/hapus', '/pengguna')
+    assert p.get('/', **URL).location == '/login'
+    assert 'sudah dipakai' in kirim(a, '/pengguna', nama='ADMIN', sandi=SANDI, peran='pembaca').text
+    assert '10-200' in kirim(a, '/pengguna', nama='baru', sandi='pendek', peran='pembaca').text
+    assert kirim(a, '/logout', '/').location == '/login' and a.get('/', **URL).location == '/login'
+
+
+def test_batas_percobaan(db, monkeypatch):
+    monkeypatch.setattr(akun, 'MAKS_GAGAL', 3)
+    app = aplikasi.buat_app(db)
+    masuk_sebagai(app, db, 'admin')
+    k = app.test_client()
+    for _ in range(3):
+        assert 'sandi salah' in kirim(k, '/login', nama='admin', sandi='x').text
+    assert 'Terlalu banyak' in kirim(k, '/login', nama='admin', sandi=SANDI).text
+    with gudang.buka(db) as c:
+        c.execute('UPDATE percobaan SET waktu = waktu - ?', (akun.JENDELA + 1,))
+    assert kirim(k, '/login', nama='admin', sandi=SANDI).location == '/'
+
+
+def test_belum_ada_data(tmp_path):
+    p = tmp_path / 'kosong.db'
+    app = aplikasi.buat_app(p)
+    a, b = masuk_sebagai(app, p, 'admin'), masuk_sebagai(app, p, 'pembaca')
+    assert a.get('/', **URL).location == '/impor' and a.get('/impor', **URL).status_code == 200
+    assert 'Data belum dimuat' in b.get('/', **URL).text
+
+
+def test_halaman(db):
+    app = aplikasi.buat_app(db)
+    k, url = masuk_sebagai(app, db, 'admin'), URL
+    i = stok(db, 'baut m8')['id']
+    for u in ('/', '/stok', '/stok?q=baut+rak&status=order', '/stok?q=%25', f'/stok/{i}', '/stok/baru', '/masuk', '/bppb', '/bppb/baru', '/unit', '/cek', '/impor', '/pengguna', '/stok?unduh=1', '/bppb?unduh=1', '/masuk?unduh=1', '/cek?unduh=1', '/stok?hal=999'):
         assert k.get(u, **url).status_code == 200, u
     assert k.get('/', base_url='http://jahat.example').status_code == 400
     assert k.post('/bppb/baru', data=form(barang_id=i, qty='1'), **url).status_code == 302 and stok(db, 'baut m8')['akhir'] == 12  # tanpa token

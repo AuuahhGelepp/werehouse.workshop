@@ -12,29 +12,51 @@ from pathlib import Path
 import openpyxl
 from flask import Flask, abort, flash, g, jsonify, redirect, render_template, request, send_file, session, url_for
 
+import akun
 import gudang
 
 AKAR = Path(__file__).resolve().parent
 BULAN = 'Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des'.split()
 PER_HAL = 100
+TANPA_LOGIN = {'login', 'static'}
+KHUSUS_ADMIN = {'impor', 'barang_baru', 'bppb_baru', 'pengguna'}  # selain ini, pembaca boleh membuka tetapi tidak boleh mengirim
 
 
-def buat_app(db=None):
+def buat_app(db=None, host=None):
+    """host: alamat situs saat dipasang di hosting. Kosong berarti hanya untuk komputer ini."""
     app = Flask(__name__)
-    app.config.update(DB=str(db or AKAR / 'data' / 'gudang.db'), SECRET_KEY=secrets.token_hex(32), MAX_CONTENT_LENGTH=60 * 2**20,
-                      SESSION_COOKIE_SAMESITE='Lax', TRUSTED_HOSTS=['127.0.0.1', 'localhost'])
+    app.config.update(DB=str(db or AKAR / 'data' / 'gudang.db'), MAX_CONTENT_LENGTH=60 * 2**20,
+                      SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=bool(host), PERMANENT_SESSION_LIFETIME=dt.timedelta(hours=12),
+                      TRUSTED_HOSTS=[host] if host else ['127.0.0.1', 'localhost'])
     gudang.siapkan(app.config['DB'])
+    app.secret_key = akun.siapkan(app.config['DB'])
 
     # ---------- Kerangka ----------
     @app.before_request
     def mulai():
+        g.saya = None
+        if getattr(request.routing_exception, 'code', None) == 400:
+            raise request.routing_exception  # alamat situs tidak dikenal
+        if request.endpoint == 'static':
+            return
         session.setdefault('token', secrets.token_hex(16))
-        if request.method == 'POST' and not secrets.compare_digest(request.form.get('token', ''), session['token']):
+        if request.method == 'POST' and not secrets.compare_digest(request.form.get('token', '').encode(), session['token'].encode()):
             flash('Halaman sudah kedaluwarsa. Isi ulang lalu kirim lagi.', 'salah')
-            return redirect(request.path if request.endpoint in ('masuk', 'bppb_baru', 'impor', 'barang_baru') else url_for('dashboard'))
+            return redirect(request.path if request.endpoint in ('masuk', 'bppb_baru', 'impor', 'barang_baru', 'login', 'pengguna') else url_for('dashboard'))
         g.buka = gudang.buka(app.config['DB'])
         g.con = g.buka.__enter__()
-        if request.endpoint not in ('impor', 'static') and not satu('SELECT COUNT(*) FROM impor'):
+        g.saya = g.con.execute('SELECT id, nama, peran FROM pengguna WHERE id = ? AND cap = ?', (session.get('id'), session.get('cap'))).fetchone()
+        if request.endpoint in TANPA_LOGIN:
+            return
+        if not g.saya:
+            return redirect(url_for('login'))
+        if request.endpoint == 'logout':
+            return
+        if g.saya['peran'] != 'admin' and (request.endpoint in KHUSUS_ADMIN or request.method not in ('GET', 'HEAD', 'OPTIONS')):
+            return render_template('pesan.html', judul='Hanya admin yang bisa melakukan ini'), 403
+        if request.endpoint not in ('impor', 'pengguna', 'pengguna_sandi', 'pengguna_hapus') and not satu('SELECT COUNT(*) FROM impor'):
+            if g.saya['peran'] != 'admin':
+                return render_template('pesan.html', judul='Data belum dimuat. Hubungi admin.')
             return redirect(url_for('impor'))
 
     @app.teardown_request
@@ -46,6 +68,8 @@ def buat_app(db=None):
     def pengaman(r):
         r.headers['Content-Security-Policy'] = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
         r.headers['X-Content-Type-Options'] = 'nosniff'
+        if request.endpoint != 'static':
+            r.headers['Cache-Control'] = 'no-store'
         return r
 
     def semua(q, *p):
@@ -65,8 +89,9 @@ def buat_app(db=None):
 
     @app.context_processor
     def umum():
-        i = g.con.execute('SELECT * FROM impor ORDER BY rowid DESC LIMIT 1').fetchone() if 'con' in g else None
-        return dict(token=session.get('token'), STATUS=gudang.STATUS, terakhir_impor=i, hari_ini=dt.date.today().isoformat(), kunci=str(gudang.uuid.uuid4()),
+        saya = g.get('saya')
+        i = g.con.execute('SELECT * FROM impor ORDER BY rowid DESC LIMIT 1').fetchone() if saya else None
+        return dict(token=session.get('token'), saya=saya, admin=bool(saya) and saya['peran'] == 'admin', PERAN=akun.PERAN, sandi_min=akun.SANDI_MIN, STATUS=gudang.STATUS, terakhir_impor=i, hari_ini=dt.date.today().isoformat(), kunci=str(gudang.uuid.uuid4()),
                     data_sampai=satu('SELECT MAX(tanggal) FROM transaksi WHERE NOT batal') if i else None)
 
     def halaman(q, p, urut):
@@ -101,6 +126,63 @@ def buat_app(db=None):
         buku.save(b)
         b.seek(0)
         return send_file(b, as_attachment=True, download_name=f'{nama} {dt.date.today()}.xlsx')
+
+    # ---------- Akun ----------
+    @app.route('/login', methods=['GET', 'POST'])
+    def login():
+        if g.saya:
+            return redirect(url_for('dashboard'))
+        # Di hosting, admin pertama dibuat dari konsol supaya orang asing tidak bisa mendahului.
+        pertama = not host and not akun.ada_admin(g.con)
+        if request.method == 'POST':
+            nama, sandi = request.form.get('nama'), request.form.get('sandi')
+            try:
+                if pertama:
+                    if sandi != request.form.get('ulang'):
+                        raise gudang.Salah('Kedua kata sandi tidak sama.')
+                    akun.tambah(g.con, nama, sandi, 'admin', pertama=True)
+                p = akun.periksa(g.con, nama, sandi)
+                session.clear()
+                session.permanent = True
+                session.update(id=p['id'], cap=p['cap'], token=secrets.token_hex(16))
+                return redirect(url_for('dashboard'))
+            except gudang.Salah as e:
+                flash(str(e), 'salah')
+        return render_template('login.html', pertama=pertama)
+
+    @app.post('/logout')
+    def logout():
+        session.clear()
+        return redirect(url_for('login'))
+
+    @app.route('/pengguna', methods=['GET', 'POST'])
+    def pengguna():
+        if request.method == 'POST':
+            try:
+                akun.tambah(g.con, request.form.get('nama'), request.form.get('sandi'), request.form.get('peran'))
+                flash('Pengguna ditambahkan.', 'ok')
+                return redirect(url_for('pengguna'))
+            except gudang.Salah as e:
+                flash(str(e), 'salah')
+        return render_template('pengguna.html', rows=semua('SELECT id, nama, peran FROM pengguna ORDER BY peran, nama'))
+
+    @app.post('/pengguna/<int:i>/sandi')
+    def pengguna_sandi(i):
+        try:
+            akun.ganti_sandi(g.con, i, request.form.get('sandi'))
+            flash('Kata sandi diganti. Akun itu harus masuk lagi.', 'ok')
+        except gudang.Salah as e:
+            flash(str(e), 'salah')
+        return redirect(url_for('pengguna'))
+
+    @app.post('/pengguna/<int:i>/hapus')
+    def pengguna_hapus(i):
+        try:
+            akun.hapus(g.con, i, g.saya['id'])
+            flash('Pengguna dihapus.', 'ok')
+        except gudang.Salah as e:
+            flash(str(e), 'salah')
+        return redirect(url_for('pengguna'))
 
     # ---------- Halaman ----------
     @app.get('/')

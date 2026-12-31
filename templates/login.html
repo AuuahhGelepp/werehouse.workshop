@@ -1,0 +1,10 @@
+{% extends 'dasar.html' %}
+{% block judul %}{{ 'Buat admin' if pertama else 'Masuk' }}{% endblock %}
+{% block isi %}
+<form class="kartu isian login" method="post"><h1>{{ 'Buat akun admin' if pertama else 'Masuk' }}</h1><input type="hidden" name="token" value="{{ token }}">
+{% if pertama %}<p class="ket">Belum ada akun di aplikasi ini. Admin bisa mencatat barang, mengimpor Excel, dan menambah pengguna lain.</p>{% endif %}
+<label>Nama pengguna<input name="nama" value="{{ request.form.get('nama','') }}" autocomplete="username" autocapitalize="none" maxlength="30" required autofocus></label>
+<label>Kata sandi<input type="password" name="sandi" autocomplete="{{ 'new-password' if pertama else 'current-password' }}" maxlength="200"{% if pertama %} minlength="{{ sandi_min }}"{% endif %} required></label>
+{% if pertama %}<label>Ulangi kata sandi<input type="password" name="ulang" autocomplete="new-password" maxlength="200" required></label><p class="ket">Minimal {{ sandi_min }} karakter.</p>{% endif %}
+<button class="tombol utama">{{ 'Buat akun' if pertama else 'Masuk' }}</button></form>
+{% endblock %}
