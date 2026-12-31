@@ -1,0 +1,12 @@
+{% extends 'dasar.html' %}{% import 'dasar.html' as d with context %}
+{% block judul %}Buat BPPB{% endblock %}
+{% block isi %}
+{{ d.kepala('pena', 'Buat BPPB', 'Stok langsung berkurang saat disimpan') }}
+<form class="kartu isian" method="post"><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="kunci" value="{{ f.get('kunci') or kunci }}">
+<label>Tanggal<input type="date" name="tanggal" required max="{{ hari_ini }}" value="{{ f.get('tanggal') or hari_ini }}"></label>
+<label>Penerima<input name="penerima" required value="{{ f.get('penerima','') }}"></label><label>Storeman<input name="storeman" list="l-storeman" required value="{{ f.get('storeman','') }}"></label>
+<label>Kode unit<input name="unit" list="l-unit" value="{{ f.get('unit','') }}"></label><label>Devisi<input name="devisi" list="l-devisi" value="{{ f.get('devisi','') }}"></label><label>Keperluan<input name="keperluan" required value="{{ f.get('keperluan','') }}"></label>
+<fieldset class="lebar"><legend>Barang</legend><div id="baris">{% for b, q in baris %}<div class="item">{{ d.barang_input(b) }}<input name="qty" inputmode="decimal" placeholder="Jumlah" aria-label="Jumlah" value="{{ q }}"><button type="button" class="tombol hapus">Hapus</button></div>{% endfor %}</div><button type="button" class="tombol" id="tambah">Tambah barang</button></fieldset>
+<button class="tombol utama">Simpan dan lihat BPPB</button></form>
+{% for n, isi in [('storeman', storeman), ('unit', unit), ('devisi', devisi)] %}<datalist id="l-{{ n }}">{% for v in isi %}<option value="{{ v }}">{% endfor %}</datalist>{% endfor %}
+{% endblock %}

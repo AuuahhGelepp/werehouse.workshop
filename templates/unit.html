@@ -1,0 +1,7 @@
+{% extends 'dasar.html' %}{% import 'dasar.html' as d with context %}
+{% block judul %}Pemakaian Unit{% endblock %}
+{% block isi %}
+{{ d.kepala('truk', 'Pemakaian Unit', total|n ~ ' kode unit · ' ~ kosong|n ~ ' barang keluar tidak mencantumkan unit') }}
+<form class="saring"><input type="search" name="q" value="{{ request.args.get('q','') }}" placeholder="Cari kode unit" aria-label="Cari"><button class="tombol">Cari</button></form>
+<div class="kartu gulung"><table><thead><tr><th>Unit</th><th class="k">Barang keluar</th><th class="k">Jenis barang</th><th>Terakhir</th></tr></thead><tbody>{% for r in rows %}<tr><td><a href="{{ url_for('bppb', q=r.unit) }}">{{ r.unit }}</a></td><td class="k">{{ r.n|n }}</td><td class="k">{{ r.barang|n }}</td><td>{{ r.terakhir|tgl }}</td></tr>{% else %}<tr><td colspan="4">Tidak ada yang cocok.</td></tr>{% endfor %}</tbody></table></div>{{ d.halaman(hal) }}
+{% endblock %}

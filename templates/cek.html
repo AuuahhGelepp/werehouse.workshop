@@ -1,0 +1,12 @@
+{% extends 'dasar.html' %}{% import 'dasar.html' as d with context %}
+{% block judul %}Cek Data{% endblock %}
+{% macro tautan(r) %}{% if r.barang_id %}<a href="{{ url_for('barang', i=r.barang_id) }}">{{ r.nama }}</a>{% else %}-{% endif %}{% endmacro %}
+{% block isi %}
+{% call d.kepala('cek', 'Cek Data', 'Hal di Excel yang perlu diperiksa orang gudang') %}<a class="tombol" href="{{ url_for('cek', unduh=1) }}">Unduh baris bermasalah</a>{% endcall %}
+<div class="kartu gulung"><h2>Kolom Transaksi tidak sama dengan Qty: {{ baris|n }} baris</h2>
+<p>Di lembar TRANSAKSI, kolom "Transaksi" seharusnya sama dengan Qty (minus untuk OUT). Pada baris ini isinya berbeda. Stok di Excel dihitung dari kolom itu, jadi stok {{ ubah|length|n }} barang berbeda. Aplikasi ini menghitung dari <b>Qty</b>.</p>
+<table><thead><tr><th>Barang</th><th class="k">Baris</th><th class="k">Stok di Excel</th><th class="k">Dihitung dari Qty</th><th class="k">Selisih</th></tr></thead><tbody>{% for r in ubah[:100] %}<tr><td><a href="{{ url_for('barang', i=r.id) }}">{{ r.nama }}</a></td><td class="k">{{ r.baris }}</td><td class="k">{{ r.excel|n }}</td><td class="k"><b>{{ r.hitung|n }}</b></td><td class="k">{{ (r.hitung - r.excel)|n }}</td></tr>{% endfor %}</tbody></table>{% if ubah|length > 100 %}<p>Menampilkan 100 selisih terbesar. Rincian per baris ada di berkas unduhan.</p>{% endif %}</div>
+<div class="kartu gulung"><h2>Stok minus: {{ minus|length }} barang</h2><table><thead><tr><th>Barang</th><th class="k">Awal</th><th class="k">Masuk</th><th class="k">Keluar</th><th class="k">Akhir</th></tr></thead><tbody>{% for r in minus %}<tr><td><a href="{{ url_for('barang', i=r.id) }}">{{ r.nama }}</a></td><td class="k">{{ r.awal|n }}</td><td class="k">{{ r.masuk|n }}</td><td class="k">{{ r.keluar|n }}</td><td class="k"><b>{{ r.akhir|n }}</b></td></tr>{% endfor %}</tbody></table></div>
+{% for k, judul in [('kembar','Kemungkinan tercatat dua kali'),('kode_ganda','Satu kode dipakai beberapa barang'),('nama_ganda','Nama tertulis lebih dari sekali di DB'),('tak_ada_db','Ada di transaksi, tidak ada di DB'),('dilewati','Baris yang tidak bisa dibaca')] %}{% if temuan.get(k) %}
+<details class="kartu gulung"><summary>{{ judul }}: {{ temuan[k]|length|n }}</summary><table><tbody>{% for r in temuan[k] %}<tr><td>{{ tautan(r) }}</td><td>{{ r.uraian }}</td></tr>{% endfor %}</tbody></table></details>{% endif %}{% endfor %}
+{% endblock %}

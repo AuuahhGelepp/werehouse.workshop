@@ -1,0 +1,10 @@
+{% extends 'dasar.html' %}{% import 'dasar.html' as d with context %}
+{% block judul %}{{ h.nomor }}{% endblock %}
+{% block isi %}
+<div class="aksi layar"><button class="tombol utama" id="cetak">Cetak</button><a class="tombol" href="{{ url_for('bppb') }}">Kembali</a>{% if not h.batal %}<form method="post" action="{{ url_for('bppb_batal', i=h.id) }}" data-tanya="Batalkan BPPB ini? Stoknya akan dikembalikan."><input type="hidden" name="token" value="{{ token }}"><button class="tombol">Batalkan</button></form>{% endif %}</div>
+<article class="kertas"><header><div><b>GLOBAL PAPUA ABADI</b><br>Gudang Sparepart, MTC Workshop</div><div><h1>BPPB</h1><span class="mono">{{ h.nomor }}</span></div></header>
+{% if h.batal %}<p class="pesan salah">DIBATALKAN</p>{% endif %}
+<dl><dt>Tanggal</dt><dd>{{ h.tanggal|tgl }}</dd><dt>Unit</dt><dd>{{ h.unit or '-' }}</dd><dt>Devisi</dt><dd>{{ h.devisi or '-' }}</dd><dt>Keperluan</dt><dd>{{ h.keperluan }}</dd></dl>
+<table><thead><tr><th>No</th><th>Kode</th><th>Nama barang</th><th>Lokasi</th><th class="k">Qty</th><th>Sat.</th></tr></thead><tbody>{% for r in rows %}<tr><td>{{ loop.index }}</td><td class="mono">{{ r.kode or '-' }}</td><td>{{ r.nama }}</td><td>{{ r.lokasi or '-' }}</td><td class="k">{{ r.qty|n }}</td><td>{{ r.satuan }}</td></tr>{% endfor %}</tbody></table>
+<div class="ttd">{% for a, b in [('Penerima', h.penerima), ('Storeman', h.storeman), ('Disetujui', '')] %}<div>{{ a }}<span>{{ b }}</span></div>{% endfor %}</div></article>
+{% endblock %}

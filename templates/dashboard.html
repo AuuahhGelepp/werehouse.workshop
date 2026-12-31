@@ -1,0 +1,41 @@
+{% extends 'dasar.html' %}{% import 'dasar.html' as d with context %}
+{% block judul %}Dashboard{% endblock %}
+{% block isi %}
+<h1 class="sr">Dashboard Gudang</h1>
+{% set persen = total or 1 %}
+<section class="kpi">
+{% for warna, n, judul, nilai, ke in [('biru','kotak','Total Item',total,url_for('stok')),('hijau','ok','Stok Aman',status.get('aman',0),url_for('stok',status='aman')),('oranye','jam','Perlu Order',status.get('order',0),url_for('stok',status='order')),('merah','cek','Habis',status.get('habis',0),url_for('stok',status='habis'))] %}
+  <a class="{{ warna }}" href="{{ ke }}"><span>{{ d.ikon(n) }}</span><div>{{ judul }}<strong>{{ nilai|n }}</strong>{% if not loop.first %}<em>{{ (nilai / persen * 100)|round(1)|n }}%</em>{% endif %}</div></a>
+{% endfor %}
+</section>
+<section class="angka">
+  <a href="{{ url_for('bppb', dari=kini.b ~ '-01') }}"><small>Barang keluar {{ kini.nama }}</small><strong>{{ kini.keluar|n }}</strong>transaksi s.d. {{ sampai|tgl }}</a>
+  <a href="{{ url_for('masuk', dari=kini.b ~ '-01') }}"><small>Barang masuk {{ kini.nama }}</small><strong>{{ kini.masuk|n }}</strong>transaksi s.d. {{ sampai|tgl }}</a>
+  <div><small>Belum keluar sejak {{ bulan[0].nama }}</small><strong>{{ diam|n }}</strong>item masih ada stok</div>
+  <a href="{{ url_for('cek') }}"><small>Perlu dicek</small><strong class="m">{{ (beda + status.get('minus',0))|n }}</strong>{{ beda|n }} beda dengan Excel, {{ status.get('minus',0) }} minus</a>
+</section>
+<section class="grid tiga">
+  <div class="kartu"><h2>Transaksi per bulan</h2>
+    <p class="legenda"><i style="background:#1d6ff2"></i>Masuk <i style="background:#e8710a"></i>Keluar</p>
+    {% set maks = [bulan|map(attribute='masuk')|max, bulan|map(attribute='keluar')|max, 1]|max %}
+    <div class="batang">{% for b in bulan %}<div title="{{ b.nama }}: {{ b.masuk|n }} masuk, {{ b.keluar|n }} keluar"><div class="pasang"><i style="height:{{ b.masuk / maks * 100 }}%;background:#1d6ff2"><span>{{ b.masuk|n }}</span></i><i style="height:{{ b.keluar / maks * 100 }}%;background:#e8710a"><span>{{ b.keluar|n }}</span></i></div>{{ b.nama }}</div>{% endfor %}</div>
+    <p class="ket">Stok opname awal 24 Juli tidak dihitung sebagai barang masuk. {{ kini.nama }} baru sampai tanggal {{ sampai[8:]|int }}.</p>
+  </div>
+  <div class="kartu"><h2>Status stok</h2>
+    <div class="donat"><svg viewBox="0 0 120 120" role="img" aria-label="Status stok seluruh item">{% set ns = namespace(o=0) %}{% for k, w in [('aman','#16a34a'),('order','#f59e0b'),('habis','#dc2626'),('minus','#475569')] %}{% set v = status.get(k,0) / persen * 100 %}{% if v %}<circle r="46" cx="60" cy="60" pathLength="100" stroke="{{ w }}" stroke-dasharray="{{ [v - 0.6, 0.3]|max }} 100" stroke-dashoffset="{{ -ns.o }}"><title>{{ STATUS[k] }}: {{ status[k]|n }}</title></circle>{% endif %}{% set ns.o = ns.o + v %}{% endfor %}<text x="60" y="62">{{ total|n }}</text><text x="60" y="76" class="k">item</text></svg>
+    <ul>{% for k in STATUS %}<li><a href="{{ url_for('stok', status=k) }}"><i class="t {{ k }}"></i>{{ STATUS[k] }}</a><b>{{ status.get(k,0)|n }}</b></li>{% endfor %}</ul></div>
+    <p class="ket">{{ tanpa_min|n }} item berstok belum punya stok minimum, jadi selalu terbaca Aman. {{ tanpa_gerak|n }} item Habis belum punya transaksi sama sekali.</p>
+  </div>
+  <div class="kartu"><h2>Perlu order per kelas</h2>
+    {% set mk = kelas[0].n if kelas else 1 %}<div class="datar">{% for k in kelas %}<a href="{{ url_for('stok', status='order', kelas=k.kelas) }}"><span>{{ k.kelas|title }}</span><i><b style="width:{{ k.n / mk * 100 }}%"></b></i>{{ k.n }}</a>{% else %}<p>Tidak ada.</p>{% endfor %}</div>
+  </div>
+</section>
+<section class="grid dua">
+  <div class="kartu tabel"><h2>Di bawah stok minimum <a href="{{ url_for('stok', status='order') }}">Lihat semua</a></h2>
+    <table><thead><tr><th>Barang</th><th class="k">Stok</th><th class="k">Min</th><th>Status</th></tr></thead><tbody>
+    {% for r in order %}<tr><td><a href="{{ url_for('barang', i=r.id) }}">{{ r.nama }}</a>{% if r.kritis %} <span class="lencana minus">Kritis</span>{% endif %}</td><td class="k">{{ r.akhir|n }}</td><td class="k">{{ r.min|n }}</td><td>{{ d.lencana(r.status) }}</td></tr>{% endfor %}</tbody></table></div>
+  <div class="kartu tabel"><h2>Barang keluar terbaru <a href="{{ url_for('bppb') }}">Lihat semua</a></h2>
+    <table><thead><tr><th>Tanggal</th><th>Barang</th><th class="k">Qty</th><th>No dokumen</th></tr></thead><tbody>
+    {% for r in baru %}<tr><td class="s">{{ r.tanggal|tgl }}</td><td><a href="{{ url_for('barang', i=r.barang_id) }}">{{ r.nama }}</a></td><td class="k">{{ r.qty|n }} {{ r.satuan }}</td><td class="mono">{{ r.no_dok or '-' }}</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

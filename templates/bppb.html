@@ -1,0 +1,9 @@
+{% extends 'dasar.html' %}{% import 'dasar.html' as d with context %}
+{% block judul %}Register BPPB{% endblock %}
+{% block isi %}
+{% call d.kepala('berkas', 'Register BPPB', total|n ~ ' barang keluar') %}<a class="tombol utama" href="{{ url_for('bppb_baru') }}">Buat BPPB</a><a class="tombol" href="{{ url_for('bppb', q=request.args.q, dari=request.args.dari, sampai=request.args.sampai, unduh=1) }}">Unduh Excel</a>{% endcall %}
+<form class="saring"><input type="search" name="q" value="{{ request.args.get('q','') }}" placeholder="Cari barang, nomor, unit, penerima" aria-label="Cari"><label>Dari<input type="date" name="dari" value="{{ request.args.get('dari','') }}"></label><label>Sampai<input type="date" name="sampai" value="{{ request.args.get('sampai','') }}"></label><button class="tombol">Cari</button></form>
+<div class="kartu gulung"><table><thead><tr><th>Tanggal</th><th>No BPPB / GI</th><th>Barang</th><th class="k">Qty</th><th>Unit</th><th>Penerima</th><th>Storeman</th><th>Keperluan</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="s">{{ r.tanggal|tgl }}</td><td class="mono">{% if r.bppb_id %}<a href="{{ url_for('bppb_cetak', i=r.bppb_id) }}">{{ r.no_dok }}</a>{% else %}{{ r.no_dok or '-' }}{% endif %}</td><td><a href="{{ url_for('barang', i=r.barang_id) }}">{{ r.nama }}</a></td><td class="k">{{ r.qty|n }} {{ r.satuan }}</td><td>{{ r.unit or '-' }}</td><td>{{ r.penerima or '-' }}</td><td>{{ r.storeman or '-' }}</td><td>{{ r.keperluan or '-' }}</td></tr>
+{% else %}<tr><td colspan="8">Tidak ada yang cocok.</td></tr>{% endfor %}</tbody></table></div>{{ d.halaman(hal) }}
+{% endblock %}

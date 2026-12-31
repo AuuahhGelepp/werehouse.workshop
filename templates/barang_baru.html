@@ -1,0 +1,8 @@
+{% extends 'dasar.html' %}{% import 'dasar.html' as d with context %}
+{% block judul %}Tambah barang{% endblock %}
+{% block isi %}
+{{ d.kepala('kotak', 'Tambah barang', 'Untuk barang yang belum ada di daftar stok') }}
+<form class="kartu isian" method="post"><input type="hidden" name="token" value="{{ token }}">
+{% for n, l, w in [('nama','Nama',1),('kode','Kode',0),('brand','Brand',0),('part_no','Part number',0),('satuan','Satuan',1),('lokasi','Lokasi',0),('min','Stok minimum',0),('maks','Stok maksimum',0)] %}<label>{{ l }}<input name="{{ n }}" value="{{ f.get(n,'') }}"{% if w %} required{% endif %}></label>{% endfor %}
+<button class="tombol utama">Simpan</button></form>
+{% endblock %}

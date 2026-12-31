@@ -1,0 +1,12 @@
+{% extends 'dasar.html' %}{% import 'dasar.html' as d with context %}
+{% block judul %}Stok Sparepart{% endblock %}
+{% block isi %}
+{% call d.kepala('kotak', 'Stok Sparepart', total|n ~ ' dari ' ~ semua|n ~ ' item · stok akhir = stok awal + masuk − keluar') %}<a class="tombol" href="{{ url_for('barang_baru') }}">Tambah barang</a><a class="tombol" href="{{ url_for('stok', q=request.args.q, status=request.args.status, brand=request.args.brand, kelas=request.args.kelas, unduh=1) }}">Unduh Excel</a>{% endcall %}
+<form class="saring" data-otomatis><input type="search" name="q" value="{{ request.args.get('q','') }}" placeholder="Cari kode, nama, brand, lokasi" aria-label="Cari">
+<select name="status" aria-label="Status"><option value="">Semua status</option>{% for k, l in STATUS.items() %}<option value="{{ k }}"{% if request.args.status == k %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+{{ d.pilih('brand', 'Brand', brands, 'Semua brand') }}{{ d.pilih('kelas', 'Kelas', kelas, 'Semua kelas') }}<button class="tombol">Cari</button></form>
+<div class="kartu gulung"><table><thead><tr><th>Kode</th><th>Nama sparepart / material</th><th>Brand</th><th>Lokasi</th><th>Sat.</th><th class="k">Awal</th><th class="k">Masuk</th><th class="k">Keluar</th><th class="k">Akhir</th><th class="k">Min</th><th>Status</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="mono">{{ r.kode or '-' }}</td><td><a href="{{ url_for('barang', i=r.id) }}">{{ r.nama }}</a></td><td>{{ r.brand or '-' }}</td><td class="mono">{{ r.lokasi or '-' }}</td><td>{{ r.satuan }}</td><td class="k">{{ r.awal|n }}</td><td class="k">{{ r.masuk|n }}</td><td class="k">{{ r.keluar|n }}</td><td class="k"><b>{{ r.akhir|n }}</b></td><td class="k">{{ r.min|n if r.min is not none else '-' }}</td><td>{{ d.lencana(r.status) }}</td></tr>
+{% else %}<tr><td colspan="11">Tidak ada barang yang cocok.</td></tr>{% endfor %}</tbody></table></div>
+{{ d.halaman(hal) }}
+{% endblock %}
